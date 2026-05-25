@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block auth_content %}
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Cabinet Grotesk', sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+
+.auth-container { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; width: 100%; }
+.auth-left {
+    background: linear-gradient(145deg, #0d0d18 0%, #12101f 50%, #0a0a10 100%);
+    display: flex; flex-direction: column; padding: 48px; position: relative; overflow: hidden;
+}
+.auth-left::before {
+    content: ''; position: absolute; top: -100px; left: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%);
+    pointer-events: none;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 40px; height: 40px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: white; box-shadow: 0 0 30px rgba(139,92,246,0.3); }
+.brand-name { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.hero-content { margin: auto 0; position: relative; z-index: 1; }
+.hero-title { font-family: 'Instrument Serif', serif; font-size: 44px; font-weight: 400; line-height: 1.15; letter-spacing: -1px; margin-bottom: 16px; }
+.hero-title em { font-style: italic; color: #6ee7b7; }
+.hero-subtitle { font-size: 16px; color: var(--text-secondary); line-height: 1.6; max-width: 360px; }
+
+.auth-right { background: var(--bg-secondary); display: flex; align-items: center; justify-content: center; padding: 48px; overflow-y: auto; }
+.auth-box { width: 100%; max-width: 420px; }
+.auth-title { font-size: 26px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.5px; }
+.auth-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group { margin-bottom: 14px; }
+.form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; letter-spacing: 0.3px; }
+.form-control { width: 100%; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text-primary); font-size: 14px; font-family: 'Cabinet Grotesk', sans-serif; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.form-control:focus { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.15); }
+.btn-auth { width: 100%; padding: 12px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; font-family: 'Cabinet Grotesk', sans-serif; cursor: pointer; transition: all 0.15s; margin-top: 4px; box-shadow: 0 4px 15px rgba(139,92,246,0.3); }
+.btn-auth:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(139,92,246,0.4); }
+.auth-link { text-align: center; margin-top: 20px; font-size: 13px; color: var(--text-muted); }
+.auth-link a { color: #a78bfa; text-decoration: none; font-weight: 600; }
+.error-list { color: #ef4444; font-size: 11px; margin-top: 4px; list-style: none; }
+@media (max-width: 768px) { .auth-container { grid-template-columns: 1fr; } .auth-left { display: none; } .form-row { grid-template-columns: 1fr; } }
+</style>
+
+<div class="auth-container">
+    <div class="auth-left">
+        <div class="brand">
+            <div class="brand-mark">✦</div>
+            <span class="brand-name">NoteFlow</span>
+        </div>
+        <div class="hero-content">
+            <h1 class="hero-title">Rejoignez<br>NoteFlow,<br><em>gratuitement.</em></h1>
+            <p class="hero-subtitle">Créez votre compte et commencez à rédiger, organiser et collaborer sur vos notes en quelques secondes.</p>
+        </div>
+    </div>
+
+    <div class="auth-right">
+        <div class="auth-box">
+            <h2 class="auth-title">Créer un compte ✦</h2>
+            <p class="auth-subtitle">Rejoignez NoteFlow dès maintenant</p>
+
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Prénom</label>
+                        <input type="text" name="first_name" class="form-control" placeholder="Jean" value="{{ form.first_name.value|default:'' }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nom</label>
+                        <input type="text" name="last_name" class="form-control" placeholder="Dupont" value="{{ form.last_name.value|default:'' }}">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nom d'utilisateur</label>
+                    <input type="text" name="username" class="form-control" placeholder="jean_dupont" required value="{{ form.username.value|default:'' }}" autofocus>
+                    {% if form.username.errors %}<ul class="error-list">{% for e in form.username.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" class="form-control" placeholder="jean@email.com" value="{{ form.email.value|default:'' }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mot de passe</label>
+                    <input type="password" name="password1" class="form-control" placeholder="8 caractères minimum" required>
+                    {% if form.password1.errors %}<ul class="error-list">{% for e in form.password1.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Confirmer le mot de passe</label>
+                    <input type="password" name="password2" class="form-control" placeholder="Répéter le mot de passe" required>
+                    {% if form.password2.errors %}<ul class="error-list">{% for e in form.password2.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <button type="submit" class="btn-auth">Créer mon compte →</button>
+            </form>
+
+            <div class="auth-link">
+                Déjà inscrit ? <a href="{% url 'users:login' %}">Se connecter</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

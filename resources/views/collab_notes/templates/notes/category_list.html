@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load note_filters %}
+{% block title %}Catégories{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+    <div>
+        <h1 style="font-size:24px;font-weight:800;letter-spacing:-0.5px;">Catégories</h1>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">Organisez vos notes par catégories</p>
+    </div>
+    <button onclick="document.getElementById('create-cat-modal').classList.add('open')" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Nouvelle catégorie
+    </button>
+</div>
+
+{% if categories %}
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;">
+    {% for cat in categories %}
+    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:all 0.2s;" onmouseover="this.style.borderColor='{{ cat.color }}55'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="position:absolute;top:0;left:0;right:0;height:3px;background:{{ cat.color }};"></div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+            <div style="width:40px;height:40px;border-radius:10px;background:{{ cat.color }}22;display:flex;align-items:center;justify-content:center;font-size:18px;border:1px solid {{ cat.color }}44;">
+                <i class="bi bi-folder-fill" style="color:{{ cat.color }}"></i>
+            </div>
+            <div style="flex:1">
+                <div style="font-size:15px;font-weight:700">{{ cat.name }}</div>
+                <div style="font-size:11px;color:var(--text-muted)">{{ cat.note_count }} note{{ cat.note_count|pluralize }}</div>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <a href="{% url 'notes:note_list' %}?category={{ cat.id }}" class="btn btn-secondary btn-sm" style="flex:1;justify-content:center;">
+                <i class="bi bi-eye"></i> Voir
+            </a>
+            <a href="{% url 'notes:category_delete' cat.pk %}" class="btn btn-danger btn-sm"
+               onclick="return confirm('Supprimer cette catégorie ?')">
+                <i class="bi bi-trash"></i>
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div style="text-align:center;padding:64px;color:var(--text-muted);">
+    <i class="bi bi-folder" style="font-size:48px;display:block;margin-bottom:16px;opacity:0.2;"></i>
+    <p style="font-size:16px;font-weight:600;margin-bottom:8px;">Aucune catégorie</p>
+    <p style="font-size:13px;margin-bottom:20px;">Créez des catégories pour organiser vos notes.</p>
+    <button onclick="document.getElementById('create-cat-modal').classList.add('open')" class="btn btn-primary">
+        <i class="bi bi-plus"></i> Créer une catégorie
+    </button>
+</div>
+{% endif %}
+
+<!-- Create Category Modal -->
+<div class="modal-overlay" id="create-cat-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">Nouvelle catégorie</h3>
+            <button onclick="document.getElementById('create-cat-modal').classList.remove('open')" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;">×</button>
+        </div>
+        <div id="cat-feedback"></div>
+        <div class="form-group">
+            <label class="form-label">Nom</label>
+            <input type="text" id="cat-name" class="form-control" placeholder="Ex: Travail, Personnel, Projets...">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Couleur</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                {% for color in '#6366f1,#8b5cf6,#10b981,#f59e0b,#ef4444,#3b82f6,#ec4899,#06b6d4'|split:',' %}
+                <div style="width:28px;height:28px;border-radius:7px;background:{{ color }};cursor:pointer;border:2px solid transparent;transition:all 0.15s;"
+                     onclick="selectCatColor('{{ color }}', this)"
+                     onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'"></div>
+                {% endfor %}
+            </div>
+            <input type="color" id="cat-color" value="#6366f1" style="width:40px;height:36px;border:none;border-radius:8px;cursor:pointer;background:transparent;padding:0;">
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+            <button onclick="document.getElementById('create-cat-modal').classList.remove('open')" class="btn btn-secondary">Annuler</button>
+            <button onclick="createCategory()" class="btn btn-primary"><i class="bi bi-plus"></i> Créer</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function selectCatColor(color, el) {
+    document.getElementById('cat-color').value = color;
+    document.querySelectorAll('#create-cat-modal [onclick^="selectCatColor"]').forEach(s => s.style.borderColor = 'transparent');
+    el.style.borderColor = 'var(--text-primary)';
+}
+
+function createCategory() {
+    const name = document.getElementById('cat-name').value;
+    const color = document.getElementById('cat-color').value;
+    if (!name) return;
+
+    fetch('{% url "notes:category_create" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: `name=${encodeURIComponent(name)}&color=${encodeURIComponent(color)}`
+    }).then(r => r.json()).then(data => {
+        if (data.success) {
+            document.getElementById('create-cat-modal').classList.remove('open');
+            location.reload();
+        } else {
+            document.getElementById('cat-feedback').innerHTML = '<div class="alert alert-error">Erreur lors de la création.</div>';
+        }
+    });
+}
+</script>
+{% endblock %}

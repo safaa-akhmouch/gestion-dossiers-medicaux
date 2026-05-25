@@ -1,0 +1,479 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.note-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 24px; gap: 16px;
+}
+.note-title-display {
+    font-size: 28px; font-weight: 800; letter-spacing: -0.5px;
+    font-family: 'Instrument Serif', serif; line-height: 1.2;
+}
+.note-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.meta-item { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+
+.note-body {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px; margin-bottom: 24px;
+    min-height: 300px; line-height: 1.8; font-size: 15px;
+    color: var(--text-primary);
+}
+.note-body h1,.note-body h2,.note-body h3 { font-family: 'Instrument Serif', serif; margin: 16px 0 8px; }
+.note-body h1 { font-size: 24px; }
+.note-body h2 { font-size: 20px; }
+.note-body p { margin-bottom: 12px; }
+.note-body ul,.note-body ol { padding-left: 20px; margin-bottom: 12px; }
+.note-body code { font-family: 'JetBrains Mono', monospace; background: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+.note-body blockquote { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--text-secondary); margin: 16px 0; font-style: italic; }
+.note-body a { color: var(--accent-bright); }
+
+.sidebar-panel {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 16px;
+}
+.panel-header {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+    text-transform: uppercase; color: var(--text-muted);
+    display: flex; align-items: center; justify-content: space-between;
+}
+.panel-body { padding: 12px 16px; }
+
+.collaborator-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+}
+.collaborator-row:last-child { border-bottom: none; }
+.perm-badge {
+    margin-left: auto; font-size: 10px; font-weight: 700;
+    padding: 2px 6px; border-radius: 4px;
+}
+.perm-read { background: rgba(16,185,129,0.1); color: var(--green); }
+.perm-comment { background: rgba(59,130,246,0.1); color: var(--blue); }
+.perm-edit { background: rgba(139,92,246,0.1); color: var(--accent-bright); }
+
+.version-item {
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+}
+.version-item:last-child { border-bottom: none; }
+.version-num { font-size: 11px; font-weight: 700; color: var(--accent-bright); font-family: 'JetBrains Mono', monospace; }
+.version-info { flex: 1; }
+.version-title { font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.version-date { font-size: 10px; color: var(--text-muted); }
+
+.comment-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.comment-item:last-child { border-bottom: none; }
+.comment-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.comment-author { font-size: 12px; font-weight: 700; }
+.comment-date { font-size: 11px; color: var(--text-muted); }
+.comment-text { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+
+.action-bar {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    padding: 12px 16px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 20px;
+    align-items: center;
+}
+
+.tab-bar { display: flex; gap: 2px; margin-bottom: 16px; }
+.tab-btn {
+    padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    border: none; cursor: pointer; font-family: inherit; background: transparent;
+    color: var(--text-muted); transition: all 0.15s;
+}
+.tab-btn.active { background: var(--accent-glow); color: var(--accent-bright); }
+.tab-btn:hover:not(.active) { color: var(--text-primary); }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.autosave-indicator {
+    font-size: 11px; color: var(--text-muted);
+    display: flex; align-items: center; gap: 4px;
+}
+.autosave-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.autosave-dot.saving { background: var(--amber); animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Action Bar -->
+<div class="action-bar">
+    <a href="{% url 'notes:note_list' %}" class="btn btn-ghost btn-sm">
+        <i class="bi bi-arrow-left"></i> Retour
+    </a>
+
+    {% if user_permission == 'edit' %}
+    <a href="{% url 'notes:note_edit' note.pk %}" class="btn btn-secondary btn-sm">
+        <i class="bi bi-pencil"></i> Modifier
+    </a>
+    {% endif %}
+
+    {% if note.owner == request.user %}
+    <button onclick="toggleShareModal()" class="btn btn-secondary btn-sm">
+        <i class="bi bi-share"></i> Partager
+    </button>
+    <button onclick="pinNote({{ note.pk }})" class="btn btn-secondary btn-sm" id="pin-btn">
+        <i class="bi bi-pin{% if note.is_pinned %}-fill{% endif %}"></i>
+        {% if note.is_pinned %}Désépingler{% else %}Épingler{% endif %}
+    </button>
+    {% endif %}
+
+    <!-- Export -->
+    <div class="dropdown">
+        <button onclick="toggleDropdown(this)" class="btn btn-secondary btn-sm">
+            <i class="bi bi-download"></i> Exporter <i class="bi bi-chevron-down"></i>
+        </button>
+        <div class="dropdown-menu">
+            <a href="{% url 'notes:export_note' note.pk %}?format=txt" class="dropdown-item">
+                <i class="bi bi-file-text"></i> Texte (.txt)
+            </a>
+            <a href="{% url 'notes:export_note' note.pk %}?format=md" class="dropdown-item">
+                <i class="bi bi-markdown"></i> Markdown (.md)
+            </a>
+        </div>
+    </div>
+
+    {% if note.owner == request.user %}
+    <a href="{% url 'notes:note_delete' note.pk %}" class="btn btn-danger btn-sm ms-auto">
+        <i class="bi bi-trash"></i> Supprimer
+    </a>
+    {% endif %}
+
+    <div class="autosave-indicator ms-auto" id="save-status" style="{% if note.owner != request.user and user_permission != 'edit' %}display:none{% endif %}">
+        <span class="autosave-dot" id="save-dot"></span>
+        Sauvegardé <span id="save-time">{{ note.updated_at|time:"H:i" }}</span>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 280px; gap: 20px;">
+    <!-- Main content -->
+    <div>
+        <!-- Note header -->
+        <div class="note-header">
+            <div style="flex:1">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                    {% if note.is_pinned %}
+                    <span style="font-size:11px;color:var(--amber);background:rgba(245,158,11,0.1);padding:2px 8px;border-radius:4px;border:1px solid rgba(245,158,11,0.2)">
+                        <i class="bi bi-pin-fill"></i> Épinglée
+                    </span>
+                    {% endif %}
+                    {% if note.category %}
+                    <span class="tag" style="border-color:{{ note.category.color }}44;color:{{ note.category.color }}">
+                        {{ note.category.name }}
+                    </span>
+                    {% endif %}
+                    {% for tag in note.tags.all %}
+                    <span class="tag">{{ tag.name }}</span>
+                    {% endfor %}
+                    {% if note.is_public %}
+                    <span class="tag" style="background:rgba(16,185,129,0.1);color:var(--green);border-color:rgba(16,185,129,0.2)">
+                        <i class="bi bi-globe"></i> Public
+                    </span>
+                    {% endif %}
+                </div>
+                <h1 class="note-title-display">{{ note.title }}</h1>
+                <div class="note-meta">
+                    <span class="meta-item"><i class="bi bi-person"></i> {{ note.owner.get_full_name|default:note.owner.username }}</span>
+                    <span class="meta-item"><i class="bi bi-calendar3"></i> Créée {{ note.created_at|date:"d M Y" }}</span>
+                    <span class="meta-item"><i class="bi bi-clock"></i> Modifiée {{ note.updated_at|timesince }}</span>
+                    <span class="meta-item"><i class="bi bi-file-text"></i> {{ note.word_count }} mots</span>
+                    <span class="meta-item"><i class="bi bi-layers"></i> {{ note.get_version_count }} version{{ note.get_version_count|pluralize }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Content -->
+        <div class="note-body" id="note-body">
+            {% if note.content %}
+                {{ note.content|safe }}
+            {% else %}
+                <p style="color:var(--text-muted);font-style:italic">Cette note est vide.</p>
+            {% endif %}
+        </div>
+
+        <!-- Comments Section -->
+        <div class="sidebar-panel">
+            <div class="panel-header">
+                <span><i class="bi bi-chat-dots"></i> Commentaires ({{ comments.count }})</span>
+            </div>
+            <div class="panel-body">
+                {% if user_permission == 'comment' or user_permission == 'edit' or note.owner == request.user %}
+                <form id="comment-form" style="margin-bottom:16px;">
+                    {% csrf_token %}
+                    <textarea id="comment-input" class="form-control" rows="3" placeholder="Ajouter un commentaire..."></textarea>
+                    <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                        <button type="button" onclick="submitComment()" class="btn btn-primary btn-sm">
+                            <i class="bi bi-send"></i> Commenter
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+
+                <div id="comments-list">
+                    {% for comment in comments %}
+                    <div class="comment-item">
+                        <div class="comment-header">
+                            {% with p=comment.author.profile %}
+                            <div class="avatar" style="background:{% if p %}{{ p.avatar_color }}{% else %}#6366f1{% endif %};width:28px;height:28px;font-size:10px;">{% if p %}{{ p.get_initials }}{% else %}{{ comment.author.username|slice:":2"|upper }}{% endif %}</div>
+                            {% endwith %}
+                            <span class="comment-author">{{ comment.author.username }}</span>
+                            <span class="comment-date">{{ comment.created_at|timesince }}</span>
+                        </div>
+                        <p class="comment-text">{{ comment.content }}</p>
+                        {% for reply in comment.replies.all %}
+                        <div style="margin-left:20px;padding:8px 0;border-top:1px solid var(--border);">
+                            <div class="comment-header">
+                                <span style="font-size:11px;color:var(--text-muted)">↳</span>
+                                <span class="comment-author" style="font-size:11px">{{ reply.author.username }}</span>
+                                <span class="comment-date">{{ reply.created_at|timesince }}</span>
+                            </div>
+                            <p class="comment-text">{{ reply.content }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% empty %}
+                    <p style="font-size:13px;color:var(--text-muted);text-align:center;padding:16px 0">Aucun commentaire.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Sidebar -->
+    <div>
+        <!-- Collaborators -->
+        <div class="sidebar-panel">
+            <div class="panel-header">
+                <span><i class="bi bi-people"></i> Accès</span>
+                {% if note.owner == request.user %}
+                <button onclick="toggleShareModal()" style="background:none;border:none;color:var(--accent-bright);font-size:11px;cursor:pointer;font-family:inherit;">+ Partager</button>
+                {% endif %}
+            </div>
+            <div class="panel-body">
+                <!-- Owner -->
+                <div class="collaborator-row">
+                    {% with p=note.owner.profile %}
+                    <div class="avatar" style="background:{% if p %}{{ p.avatar_color }}{% else %}#6366f1{% endif %};width:28px;height:28px;font-size:10px;">{% if p %}{{ p.get_initials }}{% else %}{{ note.owner.username|slice:":2"|upper }}{% endif %}</div>
+                    {% endwith %}
+                    <div style="flex:1">
+                        <div style="font-size:12px;font-weight:600">{{ note.owner.get_full_name|default:note.owner.username }}</div>
+                        <div style="font-size:10px;color:var(--text-muted)">Propriétaire</div>
+                    </div>
+                    <span class="perm-badge perm-edit">Propriétaire</span>
+                </div>
+
+                {% for share in shares %}
+                <div class="collaborator-row">
+                    {% with p=share.user.profile %}
+                    <div class="avatar" style="background:{% if p %}{{ p.avatar_color }}{% else %}#6366f1{% endif %};width:28px;height:28px;font-size:10px;">{% if p %}{{ p.get_initials }}{% else %}{{ share.user.username|slice:":2"|upper }}{% endif %}</div>
+                    {% endwith %}
+                    <div style="flex:1">
+                        <div style="font-size:12px;font-weight:600">{{ share.user.get_full_name|default:share.user.username }}</div>
+                        <div style="font-size:10px;color:var(--text-muted)">@{{ share.user.username }}</div>
+                    </div>
+                    <span class="perm-badge perm-{{ share.permission }}">{{ share.get_permission_display }}</span>
+                    {% if note.owner == request.user %}
+                    <a href="{% url 'notes:note_unshare' note.pk share.user.pk %}" style="color:var(--red);font-size:12px;margin-left:4px;" onclick="return confirm('Retirer cet accès ?')">
+                        <i class="bi bi-x"></i>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+
+                {% if not shares %}
+                <p style="font-size:12px;color:var(--text-muted);padding:8px 0">Note privée — non partagée</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Versions -->
+        <div class="sidebar-panel">
+            <div class="panel-header"><i class="bi bi-layers"></i> Historique des versions</div>
+            <div class="panel-body">
+                {% for version in versions %}
+                <div class="version-item">
+                    <span class="version-num">v{{ version.version_number }}</span>
+                    <div class="version-info">
+                        <div class="version-title">{{ version.change_summary }}</div>
+                        <div class="version-date">{{ version.saved_at|date:"d M H:i" }} — {{ version.saved_by.username }}</div>
+                    </div>
+                    {% if note.owner == request.user %}
+                    <a href="{% url 'notes:restore_version' note.pk version.pk %}" class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 6px;" onclick="return confirm('Restaurer cette version ?')">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </a>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <p style="font-size:12px;color:var(--text-muted)">Aucune version.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Note info -->
+        <div class="sidebar-panel">
+            <div class="panel-header"><i class="bi bi-info-circle"></i> Informations</div>
+            <div class="panel-body">
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;justify-content:space-between;font-size:12px;">
+                        <span style="color:var(--text-muted)">Mots</span>
+                        <span style="font-weight:600">{{ note.word_count }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;">
+                        <span style="color:var(--text-muted)">Caractères</span>
+                        <span style="font-weight:600">{{ note.content|length }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;">
+                        <span style="color:var(--text-muted)">Versions</span>
+                        <span style="font-weight:600">{{ note.get_version_count }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;">
+                        <span style="color:var(--text-muted)">Commentaires</span>
+                        <span style="font-weight:600">{{ comments.count }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal-overlay" id="share-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">Partager la note</h3>
+            <button onclick="toggleShareModal()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;">×</button>
+        </div>
+        <div id="share-feedback" style="margin-bottom:12px;display:none;"></div>
+        <div class="form-group">
+            <label class="form-label">Nom d'utilisateur</label>
+            <input type="text" id="share-username" class="form-control" placeholder="Rechercher un utilisateur..."
+                   autocomplete="off" oninput="searchUsers(this.value)">
+            <div id="user-suggestions" style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:8px;margin-top:4px;display:none;max-height:160px;overflow-y:auto;"></div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Permission</label>
+            <select id="share-permission" class="form-control">
+                <option value="read">Lecture seule</option>
+                <option value="comment">Commentaire</option>
+                <option value="edit">Édition</option>
+            </select>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button onclick="toggleShareModal()" class="btn btn-secondary">Annuler</button>
+            <button onclick="shareNote()" class="btn btn-primary"><i class="bi bi-send"></i> Partager</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const NOTE_ID = {{ note.pk }};
+
+function toggleShareModal() {
+    document.getElementById('share-modal').classList.toggle('open');
+}
+
+function shareNote() {
+    const username = document.getElementById('share-username').value;
+    const permission = document.getElementById('share-permission').value;
+    const feedback = document.getElementById('share-feedback');
+
+    fetch(`/notes/${NOTE_ID}/share/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: `username=${encodeURIComponent(username)}&permission=${permission}`
+    }).then(r => r.json()).then(data => {
+        feedback.style.display = 'block';
+        if (data.success) {
+            feedback.innerHTML = `<div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> ${data.message}</div>`;
+            setTimeout(() => { toggleShareModal(); location.reload(); }, 1500);
+        } else {
+            feedback.innerHTML = `<div class="alert alert-error"><i class="bi bi-exclamation-circle-fill"></i> ${data.error}</div>`;
+        }
+    });
+}
+
+function searchUsers(query) {
+    const suggestions = document.getElementById('user-suggestions');
+    if (query.length < 2) { suggestions.style.display = 'none'; return; }
+    fetch(`/notes/search-users/?q=${encodeURIComponent(query)}`)
+        .then(r => r.json()).then(data => {
+            if (data.users.length > 0) {
+                suggestions.style.display = 'block';
+                suggestions.innerHTML = data.users.map(u =>
+                    `<div onclick="selectUser('${u.username}')" style="padding:8px 12px;cursor:pointer;font-size:13px;transition:background 0.1s;" onmouseover="this.style.background='var(--bg-card)'" onmouseout="this.style.background=''">
+                        <strong>${u.username}</strong> ${u.full_name !== u.username ? '— ' + u.full_name : ''}
+                    </div>`
+                ).join('');
+            } else {
+                suggestions.style.display = 'none';
+            }
+        });
+}
+
+function selectUser(username) {
+    document.getElementById('share-username').value = username;
+    document.getElementById('user-suggestions').style.display = 'none';
+}
+
+function pinNote(pk) {
+    fetch(`/notes/${pk}/pin/`, {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')}
+    }).then(r => r.json()).then(data => {
+        const btn = document.getElementById('pin-btn');
+        const icon = btn.querySelector('i');
+        if (data.pinned) {
+            icon.className = 'bi bi-pin-fill';
+            btn.innerHTML = btn.innerHTML.replace('Épingler', 'Désépingler');
+        } else {
+            icon.className = 'bi bi-pin';
+            btn.innerHTML = btn.innerHTML.replace('Désépingler', 'Épingler');
+        }
+    });
+}
+
+function submitComment() {
+    const content = document.getElementById('comment-input').value;
+    if (!content.trim()) return;
+
+    fetch(`/notes/${NOTE_ID}/comment/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: `content=${encodeURIComponent(content)}`
+    }).then(r => r.json()).then(data => {
+        if (data.success) {
+            const list = document.getElementById('comments-list');
+            const empty = list.querySelector('p');
+            if (empty) empty.remove();
+
+            const div = document.createElement('div');
+            div.className = 'comment-item';
+            div.innerHTML = `
+                <div class="comment-header">
+                    <div class="avatar" style="background:var(--accent);width:28px;height:28px;font-size:10px;">${data.initials}</div>
+                    <span class="comment-author">${data.author}</span>
+                    <span class="comment-date">À l'instant</span>
+                </div>
+                <p class="comment-text">${data.content}</p>
+            `;
+            list.prepend(div);
+            document.getElementById('comment-input').value = '';
+        }
+    });
+}
+</script>
+{% endblock %}

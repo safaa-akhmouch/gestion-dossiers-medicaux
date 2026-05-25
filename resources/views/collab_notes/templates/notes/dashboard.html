@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+
+{% block extra_css %}
+<style>
+.page-header { margin-bottom: 28px; }
+.page-title { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+.page-subtitle { color: var(--text-muted); font-size: 14px; margin-top: 4px; }
+
+.stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+}
+.stat-card:hover { border-color: var(--border-active); transform: translateY(-2px); }
+.stat-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.stat-card:hover::after { opacity: 1; }
+.stat-number { font-size: 36px; font-weight: 800; letter-spacing: -1px; }
+.stat-label { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.5px; text-transform: uppercase; margin-top: 4px; }
+.stat-icon { position: absolute; top: 20px; right: 20px; font-size: 24px; opacity: 0.2; }
+
+.note-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: block;
+    position: relative;
+    overflow: hidden;
+}
+.note-card:hover { border-color: var(--border-active); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.note-card-title { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-card-excerpt { font-size: 12px; color: var(--text-muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.note-card-footer { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; }
+.note-card-date { font-size: 11px; color: var(--text-muted); }
+.note-color-bar { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+
+.pinned-badge {
+    background: rgba(245,158,11,0.15);
+    color: var(--amber);
+    border: 1px solid rgba(245,158,11,0.2);
+    font-size: 10px; font-weight: 700;
+    padding: 2px 6px; border-radius: 4px;
+}
+
+.section-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+}
+.section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+.cat-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg-tertiary);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: all 0.15s;
+}
+.cat-item:hover { border-color: var(--border-active); color: var(--text-primary); }
+.cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+.quick-action {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-decoration: none;
+    color: var(--text-secondary);
+    text-align: center;
+}
+.quick-action:hover { border-color: var(--border-active); color: var(--accent-bright); background: var(--accent-glow); }
+.quick-action i { font-size: 22px; }
+.quick-action span { font-size: 12px; font-weight: 600; }
+
+.greeting {
+    font-family: 'Instrument Serif', serif;
+    font-size: 14px;
+    font-style: italic;
+    color: var(--text-muted);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="d-flex align-items-center justify-content-between">
+        <div>
+            <p class="greeting">Bonjour,</p>
+            <h1 class="page-title">{{ user.get_full_name|default:user.username }} ✦</h1>
+            <p class="page-subtitle">Voici votre espace de travail collaboratif</p>
+        </div>
+        <a href="{% url 'notes:note_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Nouvelle note
+        </a>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="grid grid-4 mb-4">
+    <div class="stat-card">
+        <div class="stat-number" style="color:var(--accent-bright)">{{ stats.total_notes }}</div>
+        <div class="stat-label">Notes créées</div>
+        <i class="bi bi-journal-text stat-icon" style="color:var(--accent)"></i>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number" style="color:var(--blue)">{{ stats.shared_notes }}</div>
+        <div class="stat-label">Partagées avec moi</div>
+        <i class="bi bi-share-fill stat-icon" style="color:var(--blue)"></i>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number" style="color:var(--green)">{{ stats.categories }}</div>
+        <div class="stat-label">Catégories</div>
+        <i class="bi bi-folder-fill stat-icon" style="color:var(--green)"></i>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number" style="color:var(--amber)">{{ stats.collaborators }}</div>
+        <div class="stat-label">Collaborateurs</div>
+        <i class="bi bi-people-fill stat-icon" style="color:var(--amber)"></i>
+    </div>
+</div>
+
+<!-- Quick actions -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:32px;">
+    <a href="{% url 'notes:note_create' %}" class="quick-action">
+        <i class="bi bi-plus-circle-fill"></i>
+        <span>Nouvelle note</span>
+    </a>
+    <a href="{% url 'notes:note_list' %}?filter=shared_with_me" class="quick-action">
+        <i class="bi bi-people-fill"></i>
+        <span>Partagées</span>
+    </a>
+    <a href="{% url 'notes:category_list' %}" class="quick-action">
+        <i class="bi bi-folder-plus"></i>
+        <span>Catégories</span>
+    </a>
+    <a href="{% url 'notes:note_list' %}?filter=pinned" class="quick-action">
+        <i class="bi bi-pin-fill"></i>
+        <span>Épinglées</span>
+    </a>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 280px;gap:24px;">
+    <div>
+        <!-- Pinned -->
+        {% if pinned_notes %}
+        <div class="section-title"><i class="bi bi-pin-fill" style="color:var(--amber)"></i> Épinglées</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:28px;">
+            {% for note in pinned_notes %}
+            <a href="{% url 'notes:note_detail' note.pk %}" class="note-card">
+                <div class="note-color-bar" style="background:{{ note.color }}"></div>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="pinned-badge"><i class="bi bi-pin-fill"></i> Épinglée</span>
+                    {% if note.category %}<span class="tag">{{ note.category.name }}</span>{% endif %}
+                </div>
+                <div class="note-card-title">{{ note.title }}</div>
+                <div class="note-card-excerpt">{{ note.excerpt }}</div>
+                <div class="note-card-footer">
+                    <span class="note-card-date">{{ note.updated_at|timesince }}</span>
+                    <span style="font-size:11px;color:var(--text-muted)"><i class="bi bi-file-text"></i> {{ note.word_count }} mots</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Recent notes -->
+        <div class="section-title"><i class="bi bi-clock-history"></i> Notes récentes</div>
+        {% if recent_notes %}
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
+            {% for note in recent_notes %}
+            <a href="{% url 'notes:note_detail' note.pk %}" class="note-card">
+                <div class="note-color-bar" style="background:{{ note.color }}"></div>
+                <div class="note-card-title">{{ note.title }}</div>
+                <div class="note-card-excerpt">{{ note.excerpt }}</div>
+                <div class="note-card-footer">
+                    <span class="note-card-date">{{ note.updated_at|timesince }}</span>
+                    {% if note.category %}
+                    <span class="tag" style="font-size:10px">{{ note.category.name }}</span>
+                    {% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:48px;color:var(--text-muted)">
+            <i class="bi bi-journal-plus" style="font-size:40px;display:block;margin-bottom:12px;opacity:0.3"></i>
+            <p style="font-size:14px">Aucune note pour l'instant.</p>
+            <a href="{% url 'notes:note_create' %}" class="btn btn-primary mt-3">Créer ma première note</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Sidebar right -->
+    <div>
+        <!-- Categories -->
+        <div class="section-title">Catégories</div>
+        {% for cat in categories %}
+        <a href="{% url 'notes:note_list' %}?category={{ cat.id }}" class="cat-item">
+            <span class="cat-dot" style="background:{{ cat.color }}"></span>
+            <span style="font-size:13px;font-weight:600">{{ cat.name }}</span>
+            <span style="margin-left:auto;font-size:11px;color:var(--text-muted)">{{ cat.note_count }}</span>
+        </a>
+        {% empty %}
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Aucune catégorie.</p>
+        {% endfor %}
+        <a href="{% url 'notes:category_list' %}" class="btn btn-secondary btn-sm w-100 mt-3">
+            <i class="bi bi-plus"></i> Gérer les catégories
+        </a>
+
+        <!-- Notifications -->
+        {% if notifications %}
+        <div class="section-title mt-4">Notifications récentes</div>
+        {% for notif in notifications %}
+        <div style="padding:10px 12px;background:rgba(139,92,246,0.05);border:1px solid rgba(139,92,246,0.15);border-radius:8px;margin-bottom:6px;">
+            <p style="font-size:12px;color:var(--text-primary);margin-bottom:2px">{{ notif.message }}</p>
+            <p style="font-size:10px;color:var(--text-muted)">{{ notif.created_at|timesince }}</p>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

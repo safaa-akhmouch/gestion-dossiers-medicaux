@@ -1,0 +1,450 @@
+{% extends "base.html" %}
+{% load note_filters %}
+{% block title %}{{ action }} une note{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+.editor-layout {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 20px;
+    align-items: start;
+}
+
+.editor-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.editor-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+    flex-wrap: wrap;
+}
+
+.toolbar-btn {
+    width: 30px; height: 28px;
+    border: none; background: transparent;
+    color: var(--text-secondary);
+    border-radius: 5px; cursor: pointer;
+    font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.1s;
+    font-family: 'JetBrains Mono', monospace;
+}
+.toolbar-btn:hover { background: var(--bg-card); color: var(--text-primary); }
+.toolbar-btn.active { background: var(--accent-glow); color: var(--accent-bright); }
+
+.toolbar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+
+.editor-title {
+    width: 100%;
+    background: transparent;
+    border: none;
+    padding: 20px 24px 8px;
+    font-size: 26px;
+    font-weight: 800;
+    font-family: 'Instrument Serif', serif;
+    color: var(--text-primary);
+    outline: none;
+    letter-spacing: -0.3px;
+}
+.editor-title::placeholder { color: var(--text-muted); }
+
+.editor-divider { height: 1px; background: var(--border); margin: 0 24px; }
+
+#editor-content {
+    min-height: 400px;
+    padding: 16px 24px 24px;
+    outline: none;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--text-primary);
+}
+#editor-content:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-muted);
+    pointer-events: none;
+}
+#editor-content h1 { font-size: 24px; font-family: 'Instrument Serif', serif; margin: 16px 0 8px; }
+#editor-content h2 { font-size: 20px; font-family: 'Instrument Serif', serif; margin: 14px 0 6px; }
+#editor-content h3 { font-size: 17px; font-weight: 700; margin: 12px 0 6px; }
+#editor-content p { margin-bottom: 10px; }
+#editor-content ul,#editor-content ol { padding-left: 24px; margin-bottom: 10px; }
+#editor-content blockquote { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--text-secondary); margin: 12px 0; font-style: italic; }
+#editor-content code { font-family: 'JetBrains Mono', monospace; background: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+#editor-content a { color: var(--accent-bright); }
+
+.char-count {
+    padding: 6px 24px;
+    font-size: 11px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+    display: flex; justify-content: space-between;
+}
+
+.settings-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: sticky;
+    top: 70px;
+}
+.settings-title { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 16px; }
+
+.color-option {
+    width: 24px; height: 24px; border-radius: 50%;
+    cursor: pointer; border: 2px solid transparent;
+    transition: border-color 0.15s;
+}
+.color-option.selected { border-color: var(--text-primary); }
+
+.form-check {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 10px;
+}
+.form-check-input {
+    width: 36px; height: 20px;
+    -webkit-appearance: none;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+.form-check-input::after {
+    content: '';
+    position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px;
+    background: var(--text-muted);
+    border-radius: 50%;
+    transition: left 0.2s, background 0.2s;
+}
+.form-check-input:checked { background: var(--accent-glow); border-color: var(--accent); }
+.form-check-input:checked::after { left: 18px; background: var(--accent-bright); }
+.form-check-label { font-size: 13px; color: var(--text-secondary); }
+
+.tag-checkbox { display: none; }
+.tag-label {
+    display: inline-block; padding: 4px 10px;
+    border-radius: 20px; font-size: 11px; font-weight: 600;
+    background: var(--bg-tertiary); border: 1px solid var(--border);
+    color: var(--text-secondary); cursor: pointer;
+    transition: all 0.15s; margin: 2px;
+}
+.tag-checkbox:checked + .tag-label {
+    background: var(--accent-glow);
+    color: var(--accent-bright);
+    border-color: var(--border-active);
+}
+
+.save-btn-area {
+    display: flex; gap: 8px; flex-direction: column;
+}
+
+.autosave-bar {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 0;
+}
+.save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.save-dot.saving { animation: pulse 1s infinite; background: var(--amber); }
+@keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.3 } }
+</style>
+{% endblock %}
+
+{% block content %}
+<form method="post" id="note-form">
+    {% csrf_token %}
+    <input type="hidden" name="content" id="content-hidden" value="{{ form.content.value|default:'' }}">
+
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+        <a href="{% if note %}{% url 'notes:note_detail' note.pk %}{% else %}{% url 'notes:note_list' %}{% endif %}" class="btn btn-ghost btn-sm">
+            <i class="bi bi-arrow-left"></i> Retour
+        </a>
+        <h1 style="font-size:20px;font-weight:800">{{ action }} une note</h1>
+        <div class="autosave-bar ms-auto" id="autosave-status">
+            <span class="save-dot" id="save-dot"></span>
+            <span id="save-text">{% if note %}Dernière sauvegarde {{ note.updated_at|time:"H:i" }}{% else %}Non sauvegardé{% endif %}</span>
+        </div>
+    </div>
+
+    <div class="editor-layout">
+        <!-- Editor -->
+        <div>
+            <div class="editor-container">
+                <div class="editor-toolbar">
+                    <button type="button" class="toolbar-btn" onclick="fmt('bold')" title="Gras"><b>B</b></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('italic')" title="Italique"><i>I</i></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('underline')" title="Souligné"><u>U</u></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('strikeThrough')" title="Barré"><s>S</s></button>
+                    <div class="toolbar-sep"></div>
+                    <button type="button" class="toolbar-btn" onclick="insertHeading(1)" title="Titre H1">H1</button>
+                    <button type="button" class="toolbar-btn" onclick="insertHeading(2)" title="Titre H2">H2</button>
+                    <button type="button" class="toolbar-btn" onclick="insertHeading(3)" title="Titre H3">H3</button>
+                    <div class="toolbar-sep"></div>
+                    <button type="button" class="toolbar-btn" onclick="fmt('insertUnorderedList')" title="Liste"><i class="bi bi-list-ul"></i></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('insertOrderedList')" title="Liste numérotée"><i class="bi bi-list-ol"></i></button>
+                    <button type="button" class="toolbar-btn" onclick="insertBlockquote()" title="Citation"><i class="bi bi-quote"></i></button>
+                    <button type="button" class="toolbar-btn" onclick="insertCode()" title="Code"><i class="bi bi-code"></i></button>
+                    <div class="toolbar-sep"></div>
+                    <button type="button" class="toolbar-btn" onclick="fmt('justifyLeft')" title="Gauche"><i class="bi bi-text-left"></i></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('justifyCenter')" title="Centré"><i class="bi bi-text-center"></i></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('justifyRight')" title="Droite"><i class="bi bi-text-right"></i></button>
+                    <div class="toolbar-sep"></div>
+                    <button type="button" class="toolbar-btn" onclick="insertLink()" title="Lien"><i class="bi bi-link-45deg"></i></button>
+                    <button type="button" class="toolbar-btn" onclick="fmt('removeFormat')" title="Effacer format"><i class="bi bi-eraser"></i></button>
+                </div>
+
+                <input type="text" name="title" id="title-input" class="editor-title"
+                       placeholder="Titre de la note..." value="{{ form.title.value|default:'' }}" required>
+                <div class="editor-divider"></div>
+
+                <div id="editor-content" contenteditable="true"
+                     data-placeholder="Commencez à écrire votre note... Utilisez la barre d'outils pour mettre en forme le texte.">
+                </div>
+
+                <div class="char-count">
+                    <span id="word-count">0 mots</span>
+                    <span id="char-count">0 caractères</span>
+                </div>
+            </div>
+
+            {% if form.errors %}
+            <div style="margin-top:8px;">
+                {% for field, errors in form.errors.items %}
+                {% for error in errors %}
+                <div class="alert alert-error"><i class="bi bi-exclamation-circle-fill"></i> {{ error }}</div>
+                {% endfor %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Settings Panel -->
+        <div class="settings-panel">
+            <div class="settings-title">Paramètres</div>
+
+            <!-- Category -->
+            <div class="form-group">
+                <label class="form-label">Catégorie</label>
+                <select name="category" class="form-control">
+                    <option value="">Aucune catégorie</option>
+                    {% for cat in form.category.field.queryset %}
+                    <option value="{{ cat.pk }}" {% if form.category.value == cat.pk|stringformat:"s" %}selected{% endif %}
+                            style="color:{{ cat.color }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Tags -->
+            {% if form.tags.field.queryset %}
+            <div class="form-group">
+                <label class="form-label">Tags</label>
+                <div>
+                    {% for tag in form.tags.field.queryset %}
+                    <input type="checkbox" name="tags" value="{{ tag.pk }}" id="tag-{{ tag.pk }}" class="tag-checkbox"
+                           {% if tag.pk in form.tags.value %}checked{% endif %}>
+                    <label for="tag-{{ tag.pk }}" class="tag-label" style="border-color:{{ tag.color }}44;color:{{ tag.color }}">{{ tag.name }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Color -->
+            <div class="form-group">
+                <label class="form-label">Couleur accent</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    {% for color in '#ffffff,#6366f1,#10b981,#f59e0b,#ef4444,#3b82f6,#ec4899,#8b5cf6'|split:',' %}
+                    <div class="color-option {% if form.color.value == color %}selected{% endif %}"
+                         style="background:{{ color }}"
+                         onclick="selectColor('{{ color }}', this)"></div>
+                    {% endfor %}
+                    <input type="color" name="color" id="color-input"
+                           value="{{ form.color.value|default:'#ffffff' }}"
+                           style="width:24px;height:24px;border:none;border-radius:50%;cursor:pointer;background:transparent;padding:0;">
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Options -->
+            <div class="settings-title">Options</div>
+            <div class="form-check">
+                <input type="checkbox" name="is_pinned" id="is_pinned" class="form-check-input"
+                       {% if form.is_pinned.value %}checked{% endif %}>
+                <label for="is_pinned" class="form-check-label">Épingler la note</label>
+            </div>
+            <div class="form-check">
+                <input type="checkbox" name="is_public" id="is_public" class="form-check-input"
+                       {% if form.is_public.value %}checked{% endif %}>
+                <label for="is_public" class="form-check-label">Note publique</label>
+            </div>
+
+            {% if note %}
+            <div class="form-group mt-4">
+                <label class="form-label">Résumé des modifications</label>
+                <input type="text" name="change_summary" class="form-control"
+                       placeholder="Ex: Ajout de la section introduction" style="font-size:12px;">
+            </div>
+            {% endif %}
+
+            <div class="divider"></div>
+
+            <!-- Save buttons -->
+            <div class="save-btn-area">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-check-lg"></i>
+                    {% if note %}Enregistrer{% else %}Créer la note{% endif %}
+                </button>
+                <a href="{% if note %}{% url 'notes:note_detail' note.pk %}{% else %}{% url 'notes:note_list' %}{% endif %}"
+                   class="btn btn-secondary w-100">
+                    Annuler
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const editor = document.getElementById('editor-content');
+const contentHidden = document.getElementById('content-hidden');
+const NOTE_ID = {% if note %}{{ note.pk }}{% else %}null{% endif %};
+
+// Load existing content
+const existingContent = contentHidden.value;
+if (existingContent) {
+    editor.innerHTML = existingContent;
+}
+
+// Format commands
+function fmt(cmd, val) {
+    editor.focus();
+    document.execCommand(cmd, false, val || null);
+    updateCounts();
+}
+
+function insertHeading(level) {
+    editor.focus();
+    const sel = window.getSelection();
+    if (sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        const h = document.createElement('h' + level);
+        const text = sel.toString() || 'Titre';
+        h.textContent = text;
+        range.deleteContents();
+        range.insertNode(h);
+        range.setStartAfter(h);
+        sel.removeAllRanges();
+        sel.addRange(range);
+    }
+    updateCounts();
+}
+
+function insertBlockquote() {
+    editor.focus();
+    const sel = window.getSelection();
+    if (sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        const bq = document.createElement('blockquote');
+        bq.textContent = sel.toString() || 'Citation...';
+        range.deleteContents();
+        range.insertNode(bq);
+    }
+    updateCounts();
+}
+
+function insertCode() {
+    editor.focus();
+    const sel = window.getSelection();
+    if (sel.toString()) {
+        document.execCommand('insertHTML', false, `<code>${sel.toString()}</code>`);
+    } else {
+        document.execCommand('insertHTML', false, '<code>code</code>');
+    }
+    updateCounts();
+}
+
+function insertLink() {
+    const url = prompt('URL du lien:');
+    if (url) fmt('createLink', url);
+}
+
+function updateCounts() {
+    const text = editor.innerText || '';
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    document.getElementById('word-count').textContent = words + ' mot' + (words !== 1 ? 's' : '');
+    document.getElementById('char-count').textContent = text.length + ' caractère' + (text.length !== 1 ? 's' : '');
+}
+
+editor.addEventListener('input', () => {
+    contentHidden.value = editor.innerHTML;
+    updateCounts();
+    scheduleAutosave();
+});
+
+// Autosave
+let saveTimer;
+let saveTimeout;
+
+function scheduleAutosave() {
+    if (!NOTE_ID) return;
+    clearTimeout(saveTimeout);
+    document.getElementById('save-dot').classList.add('saving');
+    document.getElementById('save-text').textContent = 'Modification en cours...';
+
+    saveTimeout = setTimeout(() => {
+        autosave();
+    }, 2000);
+}
+
+function autosave() {
+    if (!NOTE_ID) return;
+    const title = document.getElementById('title-input').value;
+    const content = editor.innerHTML;
+
+    fetch(`/notes/${NOTE_ID}/autosave/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({ title, content })
+    }).then(r => r.json()).then(data => {
+        if (data.success) {
+            document.getElementById('save-dot').classList.remove('saving');
+            document.getElementById('save-text').textContent = 'Sauvegardé à ' + data.updated_at;
+        }
+    });
+}
+
+// Color picker
+function selectColor(color, el) {
+    document.getElementById('color-input').value = color;
+    document.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+}
+
+// Form submit — sync content
+document.getElementById('note-form').addEventListener('submit', () => {
+    contentHidden.value = editor.innerHTML;
+});
+
+// Init
+updateCounts();
+</script>
+{% endblock %}

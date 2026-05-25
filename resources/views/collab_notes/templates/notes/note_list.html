@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Mes Notes{% endblock %}
+
+{% block extra_css %}
+<style>
+.list-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:20px; }
+.page-title { font-size:24px;font-weight:800;letter-spacing:-0.5px; }
+
+.filter-bar {
+    display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;align-items:center;
+}
+.filter-pill {
+    padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;
+    border:1px solid var(--border);background:var(--bg-tertiary);
+    color:var(--text-secondary);cursor:pointer;text-decoration:none;transition:all 0.15s;
+}
+.filter-pill:hover,.filter-pill.active {
+    background:var(--accent-glow);border-color:var(--border-active);color:var(--accent-bright);
+}
+
+.notes-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px; }
+
+.note-card {
+    background:var(--bg-card);border:1px solid var(--border);border-radius:12px;
+    padding:18px;cursor:pointer;transition:all 0.2s;text-decoration:none;display:block;
+    position:relative;overflow:hidden;
+}
+.note-card:hover { border-color:var(--border-active);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.3); }
+.note-color-bar { position:absolute;top:0;left:0;right:0;height:3px; }
+.note-title { font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.note-excerpt { font-size:12px;color:var(--text-muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden; }
+.note-footer { margin-top:12px;display:flex;align-items:center;justify-content:space-between; }
+.note-date { font-size:11px;color:var(--text-muted); }
+
+.note-actions {
+    position:absolute;top:8px;right:8px;
+    display:none;gap:4px;
+}
+.note-card:hover .note-actions { display:flex; }
+.note-action-btn {
+    width:28px;height:28px;border-radius:6px;
+    border:none;background:var(--bg-secondary);
+    color:var(--text-secondary);font-size:13px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:all 0.1s;
+}
+.note-action-btn:hover { color:var(--text-primary);background:var(--bg-card); }
+
+.list-view .note-card {
+    display:flex;flex-direction:row;align-items:center;gap:16px;padding:14px 18px;
+}
+.list-view .note-color-bar { top:0;bottom:0;left:0;right:auto;width:3px;height:auto; }
+.list-view .note-excerpt { display:none; }
+.list-view .note-title { margin-bottom:0; }
+
+.view-toggle { display:flex;gap:4px; }
+.view-btn { width:32px;height:32px;border-radius:6px;border:1px solid var(--border);background:var(--bg-tertiary);color:var(--text-secondary);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.1s; }
+.view-btn.active,.view-btn:hover { background:var(--accent-glow);color:var(--accent-bright);border-color:var(--border-active); }
+
+.search-bar { display:flex;gap:8px;flex:1; }
+.search-bar input { flex:1;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:8px;padding:8px 14px;color:var(--text-primary);font-size:13px;font-family:inherit;outline:none;transition:border-color 0.2s; }
+.search-bar input:focus { border-color:var(--accent); }
+.search-bar button { background:var(--accent);border:none;color:white;padding:8px 14px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600; }
+
+.results-info { font-size:12px;color:var(--text-muted);margin-bottom:12px; }
+
+.pinned-note { border-color:rgba(245,158,11,0.3) !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="list-header">
+    <div>
+        <h1 class="page-title">
+            {% if filter_type == 'shared_with_me' %}Partagées avec moi
+            {% elif filter_type == 'pinned' %}Notes épinglées
+            {% else %}Toutes mes notes{% endif %}
+        </h1>
+    </div>
+    <a href="{% url 'notes:note_create' %}" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Nouvelle note
+    </a>
+</div>
+
+<!-- Search & Filters -->
+<form method="get" style="margin-bottom:16px;">
+    <div class="search-bar">
+        <input type="text" name="q" placeholder="Rechercher dans vos notes..." value="{{ query }}">
+        <input type="hidden" name="filter" value="{{ filter_type }}">
+        <button type="submit"><i class="bi bi-search"></i> Rechercher</button>
+    </div>
+</form>
+
+<div class="filter-bar">
+    <a href="{% url 'notes:note_list' %}" class="filter-pill {% if filter_type == 'all' %}active{% endif %}">
+        <i class="bi bi-journals"></i> Toutes
+    </a>
+    <a href="?filter=pinned{% if query %}&q={{ query }}{% endif %}" class="filter-pill {% if filter_type == 'pinned' %}active{% endif %}">
+        <i class="bi bi-pin-fill"></i> Épinglées
+    </a>
+    <a href="?filter=shared_with_me" class="filter-pill {% if filter_type == 'shared_with_me' %}active{% endif %}">
+        <i class="bi bi-people-fill"></i> Partagées
+    </a>
+
+    {% if categories %}
+    <span style="color:var(--text-muted);font-size:11px;padding:0 4px">|</span>
+    {% for cat in categories %}
+    <a href="?category={{ cat.id }}" class="filter-pill" style="border-color:{{ cat.color }}33">
+        <span style="color:{{ cat.color }}">●</span> {{ cat.name }}
+    </a>
+    {% endfor %}
+    {% endif %}
+
+    <div class="view-toggle ms-auto">
+        <button class="view-btn active" id="grid-btn" onclick="setView('grid')" title="Grille"><i class="bi bi-grid-3x3-gap"></i></button>
+        <button class="view-btn" id="list-btn" onclick="setView('list')" title="Liste"><i class="bi bi-list-ul"></i></button>
+    </div>
+</div>
+
+<p class="results-info">{{ notes.count }} note{{ notes.count|pluralize }} trouvée{{ notes.count|pluralize }}</p>
+
+<!-- Notes Grid -->
+<div class="notes-grid" id="notes-container">
+    {% for note in notes %}
+    <a href="{% url 'notes:note_detail' note.pk %}" class="note-card {% if note.is_pinned %}pinned-note{% endif %}">
+        <div class="note-color-bar" style="background:{{ note.color }}"></div>
+
+        <div class="note-actions">
+            {% if note.owner == request.user %}
+            <button class="note-action-btn" onclick="event.preventDefault();pinNote({{ note.pk }}, this)" title="Épingler">
+                <i class="bi bi-pin{% if note.is_pinned %}-fill{% endif %}"></i>
+            </button>
+            <a href="{% url 'notes:note_edit' note.pk %}" class="note-action-btn" onclick="event.stopPropagation()" title="Modifier">
+                <i class="bi bi-pencil"></i>
+            </a>
+            {% endif %}
+        </div>
+
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            {% if note.is_pinned %}
+            <span style="font-size:10px;color:var(--amber)"><i class="bi bi-pin-fill"></i></span>
+            {% endif %}
+            {% if note.category %}
+            <span class="tag" style="font-size:10px;border-color:{{ note.category.color }}33;color:{{ note.category.color }}">{{ note.category.name }}</span>
+            {% endif %}
+            {% if note.owner != request.user %}
+            <span class="tag" style="font-size:10px;background:rgba(59,130,246,0.1);color:var(--blue);border-color:rgba(59,130,246,0.2)">Partagée</span>
+            {% endif %}
+        </div>
+
+        <div class="note-title">{{ note.title }}</div>
+        <div class="note-excerpt">{{ note.excerpt }}</div>
+
+        <div class="note-footer">
+            <span class="note-date">{{ note.updated_at|timesince }}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+                {% if note.get_collaborators.count > 0 %}
+                <span style="font-size:11px;color:var(--text-muted)"><i class="bi bi-people"></i> {{ note.get_collaborators.count }}</span>
+                {% endif %}
+                <span style="font-size:11px;color:var(--text-muted)">{{ note.word_count }} mots</span>
+            </div>
+        </div>
+    </a>
+    {% empty %}
+    <div style="grid-column:1/-1;text-align:center;padding:64px;color:var(--text-muted)">
+        <i class="bi bi-search" style="font-size:48px;display:block;margin-bottom:16px;opacity:0.2"></i>
+        <p style="font-size:16px;font-weight:600;margin-bottom:8px">Aucune note trouvée</p>
+        <p style="font-size:13px">{% if query %}Essayez d'autres mots clés.{% else %}Créez votre première note !{% endif %}</p>
+        {% if not query %}
+        <a href="{% url 'notes:note_create' %}" class="btn btn-primary mt-3">Créer une note</a>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function setView(view) {
+    const container = document.getElementById('notes-container');
+    const gridBtn = document.getElementById('grid-btn');
+    const listBtn = document.getElementById('list-btn');
+    if (view === 'list') {
+        container.classList.add('list-view');
+        container.style.gridTemplateColumns = '1fr';
+        listBtn.classList.add('active');
+        gridBtn.classList.remove('active');
+    } else {
+        container.classList.remove('list-view');
+        container.style.gridTemplateColumns = '';
+        gridBtn.classList.add('active');
+        listBtn.classList.remove('active');
+    }
+    localStorage.setItem('notesView', view);
+}
+
+function pinNote(pk, btn) {
+    fetch(`/notes/${pk}/pin/`, {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')}
+    }).then(r => r.json()).then(data => {
+        const icon = btn.querySelector('i');
+        if (data.pinned) {
+            icon.className = 'bi bi-pin-fill';
+            btn.closest('.note-card').classList.add('pinned-note');
+        } else {
+            icon.className = 'bi bi-pin';
+            btn.closest('.note-card').classList.remove('pinned-note');
+        }
+    });
+}
+
+// Restore view preference
+const savedView = localStorage.getItem('notesView');
+if (savedView) setView(savedView);
+</script>
+{% endblock %}

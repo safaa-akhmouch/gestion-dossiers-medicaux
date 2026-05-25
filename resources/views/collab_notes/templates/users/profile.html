@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% load note_filters %}
+{% block title %}Mon Profil{% endblock %}
+
+{% block extra_css %}
+<style>
+.profile-header {
+    display: flex; align-items: center; gap: 24px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px; margin-bottom: 24px;
+    position: relative; overflow: hidden;
+}
+.profile-header::before {
+    content: ''; position: absolute; top: -80px; right: -80px;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+    pointer-events: none;
+}
+.avatar-large {
+    width: 72px; height: 72px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 700; color: white;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    flex-shrink: 0;
+}
+.profile-info { flex: 1; }
+.profile-name { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+.profile-username { color: var(--text-muted); font-size: 14px; margin-top: 2px; }
+.profile-joined { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+
+.stat-badge {
+    text-align: center; padding: 16px 24px;
+    background: var(--bg-tertiary); border-radius: 10px;
+    border: 1px solid var(--border);
+}
+.stat-n { font-size: 28px; font-weight: 800; }
+.stat-l { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+
+.color-swatch {
+    width: 32px; height: 32px; border-radius: 8px;
+    cursor: pointer; border: 2px solid transparent;
+    transition: all 0.15s;
+}
+.color-swatch:hover { transform: scale(1.1); }
+.color-swatch.selected { border-color: var(--text-primary); box-shadow: 0 0 0 2px var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 style="font-size:24px;font-weight:800;margin-bottom:20px;">Mon Profil</h1>
+
+<!-- Profile Header -->
+<div class="profile-header">
+    <div class="avatar-large" id="avatar-preview" style="background:{{ profile.avatar_color }}">
+        {{ profile.get_initials }}
+    </div>
+    <div class="profile-info">
+        <div class="profile-name">{{ user.get_full_name|default:user.username }}</div>
+        <div class="profile-username">@{{ user.username }}</div>
+        <div class="profile-joined"><i class="bi bi-calendar3"></i> Membre depuis {{ user.date_joined|date:"F Y" }}</div>
+    </div>
+    <div style="display:flex;gap:12px;position:relative;z-index:1;">
+        <div class="stat-badge">
+            <div class="stat-n" style="color:var(--accent-bright)">{{ owned_notes }}</div>
+            <div class="stat-l">Notes</div>
+        </div>
+        <div class="stat-badge">
+            <div class="stat-n" style="color:var(--green)">{{ shared }}</div>
+            <div class="stat-l">Collaborateurs</div>
+        </div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <!-- Edit form -->
+    <div>
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;">
+            <h2 style="font-size:16px;font-weight:700;margin-bottom:20px;color:var(--text-secondary);">
+                <i class="bi bi-person-fill"></i> Informations personnelles
+            </h2>
+            <form method="post">
+                {% csrf_token %}
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="form-group">
+                        <label class="form-label">Prénom</label>
+                        <input type="text" name="first_name" class="form-control" value="{{ user.first_name }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nom</label>
+                        <input type="text" name="last_name" class="form-control" value="{{ user.last_name }}">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" class="form-control" value="{{ user.email }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bio</label>
+                    <textarea name="bio" class="form-control" rows="3" placeholder="Parlez de vous...">{{ profile.bio }}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Couleur de l'avatar</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                        {% for color in '#6366f1,#8b5cf6,#ec4899,#ef4444,#f59e0b,#10b981,#3b82f6,#06b6d4'|split:',' %}
+                        <div class="color-swatch {% if profile.avatar_color == color %}selected{% endif %}"
+                             style="background:{{ color }}"
+                             onclick="selectAvatarColor('{{ color }}', this)"></div>
+                        {% endfor %}
+                    </div>
+                    <input type="hidden" name="avatar_color" id="avatar_color" value="{{ profile.avatar_color }}">
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg"></i> Enregistrer les modifications
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Account info + security -->
+    <div>
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:16px;">
+            <h2 style="font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text-secondary);">
+                <i class="bi bi-shield-fill"></i> Sécurité
+            </h2>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--bg-tertiary);border-radius:8px;border:1px solid var(--border);">
+                    <div>
+                        <div style="font-size:13px;font-weight:600">Mot de passe</div>
+                        <div style="font-size:11px;color:var(--text-muted)">Dernière modification inconnue</div>
+                    </div>
+                    <a href="/admin/password_change/" class="btn btn-secondary btn-sm">Modifier</a>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--bg-tertiary);border-radius:8px;border:1px solid var(--border);">
+                    <div>
+                        <div style="font-size:13px;font-weight:600">Statut du compte</div>
+                        <div style="font-size:11px;color:var(--green)"><i class="bi bi-circle-fill" style="font-size:8px"></i> Actif</div>
+                    </div>
+                    <span style="font-size:11px;color:var(--text-muted)">{{ user.date_joined|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;">
+            <h2 style="font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text-secondary);">
+                <i class="bi bi-activity"></i> Activité récente
+            </h2>
+            {% for note in user.owned_notes.all|slice:":5" %}
+            <a href="{% url 'notes:note_detail' note.pk %}" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);text-decoration:none;color:inherit;">
+                <div style="width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;"></div>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ note.title }}</div>
+                    <div style="font-size:11px;color:var(--text-muted)">{{ note.updated_at|timesince }}</div>
+                </div>
+                <i class="bi bi-arrow-right" style="font-size:12px;color:var(--text-muted);"></i>
+            </a>
+            {% empty %}
+            <p style="font-size:13px;color:var(--text-muted)">Aucune activité récente.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function selectAvatarColor(color, el) {
+    document.getElementById('avatar_color').value = color;
+    document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('avatar-preview').style.background = color;
+}
+</script>
+{% endblock %}
